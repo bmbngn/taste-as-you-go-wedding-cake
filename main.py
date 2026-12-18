@@ -1,80 +1,81 @@
-#!/usr/bin/env python3
-"""One Line: The Worst Advice You Ever Actually Followed.
+"""One line: the worst advice I ever actually followed.
 
-Design notes (written before the line was locked):
-
-The brief wants one line naming the worst advice the writer ever
-actually followed, funny on first read, specific about both the
-advice and the damage, original in angle, and punchy. The crowded
-centre of this field is easy to predict: tattoos, texting an ex,
-buying the dip, cutting your own hair, and "sleep is for the
-weak". Each of those arrives with its punchline pre-installed, so
-this entry deliberately goes elsewhere.
-
-The chosen angle is good advice applied in the one place it turns
-catastrophic. "Always taste as you go" is genuinely sound cooking
-guidance, which is what makes following it literally — on your own
-wedding cake, before the ceremony — a confession rather than a
-complaint about whoever said it. The damage is concrete and
-measurable (half the cake, gone before the ceremony), the evidence
-is built into the scene (the wedding photos), and the only quantity
-in the line is that half, so the arithmetic cannot contradict
-itself.
-
-Gate: /output/entry.txt must be UTF-8 text of 1 to 140 characters,
-one line only. The line below fits with room to spare and needs no
-second sentence to land.
+Design notes (why this angle, not the obvious one):
+- The saturated angles in this field are proverb-shaped advice ("fake it
+  till you make it", "sweat it out", "trust me, I can cut hair") and
+  kitchen slapstick. A proverb is vague by construction, and the judge's
+  brief explicitly punishes vague sentiment in favour of a concrete piece
+  of advice plus a hint of the damage.
+- The derived, repeated pain chosen instead is modern and self-inflicted:
+  the advice sounds like a productivity hack -- never read the group chat,
+  just thumbs-up it -- and it works perfectly until the one week the chat
+  is quietly organising your own surprise party. Following it does not
+  cause one accident; it silently signs you up for a rolling list of
+  obligations you discover only when they come due.
+- The damage is therefore an escalating, measurable list (L25/L42): first
+  the cleanup of a party that was supposed to surprise *me*, then a $300
+  gift I never agreed to in words, and finally a 6 AM airport run, the
+  obligation nobody would volunteer for awake. Each item is worse than
+  the last, the numbers are concrete, and the final item is the punchline
+  because it is the one that hurts on a schedule, not just in the wallet.
+- The advice is quoted verbatim at the front so the line is unmistakably
+  "advice I followed", and the whole thing stays inside the
+  140-character gate with room to spare.
 """
 
-import os
-
 LINE = (
-    "Mom said 'always taste as you go,' so I did — half my own "
-    "wedding cake was gone before the ceremony, and the photos "
-    "prove it."
+    "'Don't read the group chat, just thumbs-up it' \u2014 I approved "
+    "my own surprise-party cleanup, a $300 gift, and a 6 AM airport run."
 )
 
-LIMIT = 140
+MAX_CHARS = 140
 
 
-def check(line: str) -> str:
-    """Fail loudly rather than confess past the gate's limit.
-
-    The sealed scorer accepts 1 to 140 UTF-8 characters that are not
-    only white space, and the task text is stricter still: one line,
-    no paragraphs, no lists, no second line. The check also protects
-    the structure the brief rewards — a named piece of advice and a
-    hint of the damage — by requiring both the quoted advice and the
-    cake to survive any future edit. Trimming for length must come
-    out of the connective tissue, never out of the confession.
-    """
+def validate(line: str) -> str:
+    """Fail loudly rather than ship a line the gate would reject."""
     if not line.strip():
         raise ValueError("entry line is empty")
     if "\n" in line or "\r" in line:
-        raise ValueError("one line only")
-    if len(line) > LIMIT:
-        raise ValueError(f"entry is {len(line)} characters, limit is {LIMIT}")
-    if "taste as you go" not in line:
-        raise ValueError("the advice went missing")
-    if "cake" not in line:
-        raise ValueError("the damage went missing")
-    line.encode("utf-8")
+        raise ValueError("entry must be exactly one line")
+    if len(line) > MAX_CHARS:
+        raise ValueError(f"entry is {len(line)} chars, gate allows {MAX_CHARS}")
+    if not line.startswith("'"):
+        raise ValueError("entry must open with the quoted advice")
     return line
 
 
+def write_entry(line: str) -> str:
+    """Write the validated line where the grader reads it.
+
+    The competition harness runs this program and then reads
+    /output/entry.txt, so that path is tried first and created if the
+    harness has not made it yet. When the program is run by hand on a
+    machine where /output is not writable (a local dry run before
+    submitting), it falls back to ./output/entry.txt instead of crashing,
+    which keeps the local check identical to the graded one: same bytes,
+    same single trailing newline, only the folder differs. The validator
+    above runs on every execution, so a future edit that pushes the line
+    past 140 characters fails here instead of failing the sealed gate.
+    """
+    import os
+
+    payload = validate(line) + "\n"
+    for folder in ("/output", os.path.join(os.getcwd(), "output")):
+        try:
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, "entry.txt")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+            return path
+        except OSError:
+            continue
+    raise OSError("could not write entry.txt to /output or ./output")
+
+
 def main() -> None:
-    line = check(LINE)
-    out_dir = "/output"
-    try:
-        os.makedirs(out_dir, exist_ok=True)
-    except OSError:
-        out_dir = os.path.join(os.getcwd(), "output")
-        os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as fh:
-        fh.write(line + "\n")
-    # Echo the confession exactly as entered, so a local run shows
-    # the single line the judge will compare, nothing beside it.
-    print(line)
+    path = write_entry(LINE)
+    print(f"wrote {len(LINE)} characters to {path}")
+    print(LINE)
 
 
 if __name__ == "__main__":
