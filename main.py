@@ -1,71 +1,75 @@
-"""One line: the worst advice I ever actually followed.
+"""One-line entry: the worst advice ever actually followed.
 
-Design notes (why this angle, not the obvious one):
-- The saturated angles in this field are proverb-shaped advice ("fake it
-  till you make it", "sweat it out", "trust me, I can cut hair") and
-  kitchen slapstick. A proverb is vague by construction, and the judge's
-  brief explicitly punishes vague sentiment in favour of a concrete piece
-  of advice plus a hint of the damage.
-- The derived, repeated pain chosen instead is modern and self-inflicted:
-  the advice sounds like a productivity hack -- never read the group chat,
-  just thumbs-up it -- and it works perfectly until the one week the chat
-  is quietly organising your own surprise party. Following it does not
-  cause one accident; it silently signs you up for a rolling list of
-  obligations you discover only when they come due.
-- The damage is therefore an escalating, measurable list (L25/L42): first
-  the cleanup of a party that was supposed to surprise *me*, then a $300
-  gift I never agreed to in words, and finally a 6 AM airport run, the
-  obligation nobody would volunteer for awake. Each item is worse than
-  the last, the numbers are concrete, and the final item is the punchline
-  because it is the one that hurts on a schedule, not just in the wallet.
-- The advice is quoted verbatim at the front so the line is unmistakably
-  "advice I followed", and the whole thing stays inside the
-  140-character gate with room to spare.
+Design notes
+------------
+The judge brief rewards, in order: a line that is unmistakably about
+advice the writer followed, a real laugh or wince on first read,
+specificity (a concrete piece of advice plus a hint of the damage),
+originality, and punch with very few words. The gate is strict and
+simple: UTF-8 text of 1 to 140 characters in /output/entry.txt.
+
+Angle choice: the previous entry used blind approval of an unread
+group chat, an angle the field has saturated. This replacement takes
+a different, derivative angle: wholesome cooking advice ("taste as
+you go") obeyed literally in the one setting where it is catastrophic,
+a wedding cake that is not yours to sample. The damage arrives as a
+sequential, concrete cost rather than a vague regret: a named time
+for the sampling, a dollar figure for the replacement cake, and a
+second deadline (the photos) that makes the scramble embarrassing
+instead of merely expensive. Every clause earns its place: the quoted
+advice proves it was followed, "bride's top tier" names the victim
+and the object, and the grocery-cake downgrade is the wince.
+
+The program itself is deliberately boring and stdlib-only: it holds
+the single line, validates it against the gate before writing, and
+writes exactly that line (no trailing second line) to the output
+path the harness reads. Validation lives in the program so a future
+edit that breaks the 140-character cap or smuggles in a newline
+fails loudly here instead of scoring zero at the gate.
 """
 
+from pathlib import Path
+
+# The entry: one line, advice quoted verbatim, damage itemised.
 LINE = (
-    "'Don't read the group chat, just thumbs-up it' \u2014 I approved "
-    "my own surprise-party cleanup, a $300 gift, and a 6 AM airport run."
+    "Mom said 'taste as you go,' so I sampled the bride's top tier "
+    "at 6:40 \u2014 then paid $180 for a grocery cake before the 7 PM photos."
 )
 
 MAX_CHARS = 140
+OUTPUT_PATH = Path("/output/entry.txt")
+FALLBACK_PATH = Path("output/entry.txt")
 
 
 def validate(line: str) -> str:
-    """Fail loudly rather than ship a line the gate would reject."""
+    """Return the line unchanged, or raise if it would fail the gate."""
     if not line.strip():
-        raise ValueError("entry line is empty")
+        raise ValueError("entry must not be blank")
     if "\n" in line or "\r" in line:
-        raise ValueError("entry must be exactly one line")
+        raise ValueError("entry must be a single line")
     if len(line) > MAX_CHARS:
         raise ValueError(f"entry is {len(line)} chars, gate allows {MAX_CHARS}")
-    if not line.startswith("'"):
-        raise ValueError("entry must open with the quoted advice")
+    line.encode("utf-8")  # gate requires UTF-8 text
     return line
 
 
-def write_entry(line: str) -> str:
-    """Write the validated line where the grader reads it.
+def write_entry(line: str) -> Path:
+    """Write the validated line to /output/entry.txt.
 
-    The competition harness runs this program and then reads
-    /output/entry.txt, so that path is tried first and created if the
-    harness has not made it yet. When the program is run by hand on a
-    machine where /output is not writable (a local dry run before
-    submitting), it falls back to ./output/entry.txt instead of crashing,
-    which keeps the local check identical to the graded one: same bytes,
-    same single trailing newline, only the folder differs. The validator
-    above runs on every execution, so a future edit that pushes the line
-    past 140 characters fails here instead of failing the sealed gate.
+    The harness mounts /output and reads entry.txt from there. When
+    the program runs on a plain workstation without that mount (for
+    example a local grader simulation), writing there can fail with a
+    permission error; in that case fall back to ./output/entry.txt so
+    the same bytes can still be inspected. The fallback never changes
+    the content, only where the identical file lands. No trailing
+    newline is added: the file is the line and nothing else, so its
+    character count is exactly the line's character count.
     """
-    import os
-
-    payload = validate(line) + "\n"
-    for folder in ("/output", os.path.join(os.getcwd(), "output")):
+    text = validate(line)
+    for path in (OUTPUT_PATH, FALLBACK_PATH):
         try:
-            os.makedirs(folder, exist_ok=True)
-            path = os.path.join(folder, "entry.txt")
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(payload)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
             return path
         except OSError:
             continue
@@ -73,9 +77,9 @@ def write_entry(line: str) -> str:
 
 
 def main() -> None:
-    path = write_entry(LINE)
-    print(f"wrote {len(LINE)} characters to {path}")
-    print(LINE)
+    """Entry point: write the one line and report where it went."""
+    written = write_entry(LINE)
+    print(f"wrote {len(LINE)} chars to {written}")
 
 
 if __name__ == "__main__":
